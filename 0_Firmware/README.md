@@ -61,7 +61,8 @@ mklink /D "%USERPROFILE%\Documents\Arduino\libraries\Seeed_Debugger" "%cd%\0_Fir
 ### Prerequisites
 
 1. **Arduino IDE 2.x** or later
-2. **ESP32 Board Package** version 3.1.3 installed via Board Manager
+2. **ESP32 Board Package** installed via Board Manager. Built and run on **3.3.11**; the version
+   this file named before was 3.1.3
 3. All libraries from `1_Libraries/` installed (see [1_Libraries/README.md](../1_Libraries/README.md))
 4. This firmware library installed (see Installation above)
 
@@ -81,6 +82,14 @@ cp -r ../1_Libraries/* ~/Arduino/libraries/
 ```
 
 ### Step 2: Modify ESP32 Core Files
+
+> ℹ️ **Not needed on core 3.3.11.** Built with `USBMode=default`, `PartitionScheme=max_app_8MB` and
+> `PSRAM=opi` and none of the three edits below, the firmware compiles, flashes, and enumerates as
+> `CMSIS-DAP` on `0x0D28:0x0204` with a working SWD session. Verified on 2026-12-25 against a
+> XIAO nRF52840. Right after flashing the device still presents the ESP32-S3's native
+> USB-Serial/JTAG unit; one press of RESET switches it to TinyUSB.
+>
+> The three edits below are kept for the core versions that need them.
 
 > ⚠️ **Important:** You must modify the ESP32 Arduino core files to disable default USB initialization, otherwise TinyUSB will conflict with the default USB stack.
 
@@ -141,6 +150,23 @@ Configure the following settings in Arduino IDE:
 | **Partition Scheme** | Maximum APP (7.9MB APP No OTA/No FS) |
 | **PSRAM** | OPI PSRAM |
 | **USB Mode** | USB-OTG (TinyUSB) |
+
+### Building without the Arduino IDE
+
+`arduino-cli` builds it from this checkout without copying anything into the Arduino sketchbook and
+without touching the installed core:
+
+```bash
+L=/tmp/xdm-libs
+mkdir -p "$L" && cp -R 1_Libraries/* "$L"/ && rm -f "$L"/README.md
+cp -R 0_Firmware "$L"/Seeed_Debugger
+arduino-cli compile \
+  --fqbn "esp32:esp32:XIAO_ESP32S3:USBMode=default,PartitionScheme=max_app_8MB,PSRAM=opi" \
+  --libraries "$L" --build-path /tmp/xdm-build 0_Firmware/examples/main
+cp /tmp/xdm-build/main.ino.bin 5_Release_firmware/firmware-v1.2.bin
+```
+
+`5_Release_firmware/flash.sh` then picks that file, because it takes the highest version it finds.
 
 ### Step 4: Open and Upload
 
